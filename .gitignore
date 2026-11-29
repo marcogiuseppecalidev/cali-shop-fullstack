@@ -1,0 +1,16 @@
+
+# File e cartelle generati da .NET
+**/bin/
+**/obj/
+
+# File temporanei e configurazioni locali
+.vs/
+.vscode/
+*.user
+*.suo
+
+# File di log
+*.log
+
+# File di configurazione con dati sensibili
+appsettings.Development.json
