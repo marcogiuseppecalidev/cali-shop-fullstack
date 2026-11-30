@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 // Registriamo ProductService nella Dependency Injection
-builder.Services.AddSingleton<ProductService>();
+builder.Services.AddScoped<ProductService>();
 
 // Registriamo OpenAPI
 builder.Services.AddOpenApi();

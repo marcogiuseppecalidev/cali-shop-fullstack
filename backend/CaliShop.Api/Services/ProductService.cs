@@ -1,94 +1,158 @@
 
 using CaliShop.Api.Models;
+using MySqlConnector;
 
 namespace CaliShop.Api.Services;
 
 public class ProductService
 {
-    // Lista temporanea dei prodotti
-    private readonly List<Product> _products = new()
+    // Stringa di connessione al database
+    private readonly string _connectionString;
+
+    // Costruttore del Service
+    public ProductService(IConfiguration configuration)
     {
-        new Product(1, "Luffy Funko Pop", "Funko Pop", 12.90m, 15),
-        new Product(2, "Fuggler Monster", "Fuggler", 19.90m, 8),
-        new Product(3, "Goku Action Figure", "Action Figure", 24.90m, 5)
-    };
+        _connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Stringa di connessione non trovata.");
+    }
 
     // Recupera tutti i prodotti
     public List<Product> GetAllProducts()
     {
-        return _products;
+        var products = new List<Product>();
+
+        using var connection = new MySqlConnection(_connectionString);
+        connection.Open();
+
+        string sql = "SELECT id, name, category, price, stock FROM products";
+
+        using var command = new MySqlCommand(sql, connection);
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+            products.Add(new Product(
+                reader.GetInt32("id"),
+                reader.GetString("name"),
+                reader.GetString("category"),
+                reader.GetDecimal("price"),
+                reader.GetInt32("stock")
+            ));
+        }
+
+        return products;
     }
 
     // Recupera un prodotto tramite ID
     public Product? GetProductById(int id)
     {
-        return _products.FirstOrDefault(product => product.Id == id);
+        using var connection = new MySqlConnection(_connectionString);
+        connection.Open();
+
+        string sql = "SELECT id, name, category, price, stock FROM products WHERE id = @id";
+
+        using var command = new MySqlCommand(sql, connection);
+
+        command.Parameters.AddWithValue("@id", id);
+
+        using var reader = command.ExecuteReader();
+
+        if (reader.Read())
+        {
+            return new Product(
+                reader.GetInt32("id"),
+                reader.GetString("name"),
+                reader.GetString("category"),
+                reader.GetDecimal("price"),
+                reader.GetInt32("stock")
+            );
+        }
+
+        return null;
     }
 
-    // Aggiunge un nuovo prodotto alla lista
+    // Aggiunge un nuovo prodotto
     public Product AddProduct(CreateProductRequest request)
     {
-        // Genera automaticamente il prossimo ID
-        int newId = _products.Max(product => product.Id) + 1;
+        using var connection = new MySqlConnection(_connectionString);
+        connection.Open();
 
-        // Crea il nuovo prodotto
-        var newProduct = new Product(
+        string sql = @"INSERT INTO products
+                       (name, category, price, stock)
+                       VALUES
+                       (@name, @category, @price, @stock)";
+
+        using var command = new MySqlCommand(sql, connection);
+
+        command.Parameters.AddWithValue("@name", request.Name);
+        command.Parameters.AddWithValue("@category", request.Category);
+        command.Parameters.AddWithValue("@price", request.Price);
+        command.Parameters.AddWithValue("@stock", request.Stock);
+
+        command.ExecuteNonQuery();
+
+        int newId = (int)command.LastInsertedId;
+
+        return new Product(
             newId,
             request.Name,
             request.Category,
             request.Price,
             request.Stock
         );
-
-        // Aggiunge il prodotto alla lista
-        _products.Add(newProduct);
-
-        return newProduct;
     }
 
     // Modifica un prodotto esistente
     public Product? UpdateProduct(int id, UpdateProductRequest request)
     {
-        // Cerchiamo il prodotto tramite ID
-        var product = GetProductById(id);
+        using var connection = new MySqlConnection(_connectionString);
+        connection.Open();
 
-        if (product == null)
+        string sql = @"UPDATE products
+                       SET name = @name,
+                           category = @category,
+                           price = @price,
+                           stock = @stock
+                       WHERE id = @id";
+
+        using var command = new MySqlCommand(sql, connection);
+
+        command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@name", request.Name);
+        command.Parameters.AddWithValue("@category", request.Category);
+        command.Parameters.AddWithValue("@price", request.Price);
+        command.Parameters.AddWithValue("@stock", request.Stock);
+
+        int affectedRows = command.ExecuteNonQuery();
+
+        if (affectedRows == 0)
         {
             return null;
         }
 
-        // Creiamo il prodotto aggiornato
-        var updatedProduct = new Product(
+        return new Product(
             id,
             request.Name,
             request.Category,
             request.Price,
             request.Stock
         );
-
-        // Troviamo la posizione del prodotto nella lista
-        int index = _products.FindIndex(product => product.Id == id);
-
-        // Sostituiamo il vecchio prodotto
-        _products[index] = updatedProduct;
-
-        return updatedProduct;
     }
 
     // Elimina un prodotto tramite ID
     public bool DeleteProduct(int id)
     {
-        // Cerchiamo il prodotto
-        var product = GetProductById(id);
+        using var connection = new MySqlConnection(_connectionString);
+        connection.Open();
 
-        if (product == null)
-        {
-            return false;
-        }
+        string sql = "DELETE FROM products WHERE id = @id";
 
-        // Rimuoviamo il prodotto dalla lista
-        _products.Remove(product);
+        using var command = new MySqlCommand(sql, connection);
 
-        return true;
+        command.Parameters.AddWithValue("@id", id);
+
+        int affectedRows = command.ExecuteNonQuery();
+
+        return affectedRows > 0;
     }
 }
